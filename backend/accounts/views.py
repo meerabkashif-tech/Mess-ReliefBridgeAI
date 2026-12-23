@@ -48,6 +48,8 @@ def verify_otp(request):
         return Response({"error": "Incorrect OTP"}, status=400)
     otp.is_used = True
     otp.save()
+    if User.objects.filter(mobile=mobile, ngo__status="PENDING").exists():
+        return Response({"error": "NGO is awaiting admin approval"}, status=403)
     user, created = User.objects.get_or_create(
         mobile=mobile, defaults={"username": mobile}
     )
