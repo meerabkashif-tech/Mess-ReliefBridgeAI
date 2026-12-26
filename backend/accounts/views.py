@@ -8,6 +8,7 @@ from rest_framework.response import Response
 from rest_framework_simplejwt.tokens import RefreshToken
 
 from .models import OTPCode, User
+from .sms import send_sms
 
 
 def hash_code(code):
@@ -25,7 +26,7 @@ def request_otp(request):
         code_hash=hash_code(code),
         expires_at=timezone.now() + timedelta(minutes=5),
     )
-    print("OTP for", mobile, "=", code)  # SMS S1-6 mein lagega
+    send_sms(mobile, f"Your ReliefBridge OTP is {code}. It expires in 5 minutes.")
     return Response({"message": "OTP sent"})
 
 
