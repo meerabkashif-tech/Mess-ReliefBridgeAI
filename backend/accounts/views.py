@@ -60,3 +60,13 @@ def verify_otp(request):
             "new_account": created,
         }
     )
+
+from rest_framework.decorators import permission_classes
+from rest_framework.permissions import IsAuthenticated
+
+
+@api_view(["GET"])
+@permission_classes([IsAuthenticated])
+def me(request):
+    u = request.user
+    return Response({"id": u.id, "mobile": u.mobile, "role": u.role})
