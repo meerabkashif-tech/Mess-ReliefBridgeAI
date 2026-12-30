@@ -1,0 +1,9 @@
+.env
+**/.env
+*.sqlite3
+__pycache__/
+*.py[cod]
+.dart_tool/
+.flutter-plugins
+.flutter-plugins-dependencies
+build/

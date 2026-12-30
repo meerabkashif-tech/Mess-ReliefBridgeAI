@@ -1,0 +1,9 @@
+$kind: http-request
+name: http://127.0.0.1:8000/api/auth/request-otp/
+description: ""
+url: http://127.0.0.1:8000/api/auth/request-otp/
+method: POST
+body:
+  type: json
+  content: '{"mobile": "03001234567"}'
+order: 1000
