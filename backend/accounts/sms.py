@@ -1,4 +1,5 @@
 
+
 import json
 import os
 from urllib.request import Request, urlopen
@@ -17,6 +18,7 @@ def send_sms(mobile, message):
 
     api_key = os.environ.get("TEXTBEE_API_KEY")
     device_id = os.environ.get("TEXTBEE_DEVICE_ID")
+
     base_url = os.environ.get(
         "TEXTBEE_BASE_URL",
         "https://api.textbee.dev/api/v1"
@@ -25,7 +27,6 @@ def send_sms(mobile, message):
     if not api_key or not device_id:
         raise RuntimeError("TextBee configuration is missing")
 
-    # Convert Pakistani mobile number to international format
     mobile = mobile.strip()
 
     if mobile.startswith("03") and len(mobile) == 11:
@@ -56,6 +57,8 @@ def send_sms(mobile, message):
             result = json.loads(response.read().decode("utf-8"))
             print("TextBee SMS request accepted.")
             return result
+
     except (HTTPError, URLError, TimeoutError) as error:
         print("TextBee SMS request failed:", type(error).__name__)
         raise RuntimeError("SMS delivery request failed") from error
+
