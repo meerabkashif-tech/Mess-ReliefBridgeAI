@@ -1,0 +1,62 @@
+{
+  "app": "ReliefBridge AI",
+  "back": "Back",
+  "logout": "Log out",
+  "demo": "Demo",
+  "demoData": "Demo Data",
+  "signIn": {
+    "title": "Sign In & OTP Verification",
+    "mobileSignIn": "Mobile Sign In",
+    "phoneNumber": "Phone Number",
+    "sendOtp": "Send OTP",
+    "otpHint": "OTP is used to secure your ReliefBridge AI access.",
+    "enterOtp": "Enter 6-Digit OTP",
+    "resendIn": "Resend in {{time}}",
+    "demoCode": "Demo mode: enter any 6 digits.",
+    "verify": "Verify & Sign In",
+    "resendOtp": "Resend OTP",
+    "errPhone": "Enter a valid mobile number, for example 3001234567.",
+    "errOtp": "Enter all 6 digits of the code.",
+    "errServer": "Could not sign in. Check the code and try again."
+  },
+  "admin": {
+    "title": "User & NGO Administration",
+    "queue": "NGO Authorization Queue",
+    "auditLogs": "Audit Logs",
+    "users": "Users",
+    "search": "Search name or mobile",
+    "approve": "Approve",
+    "review": "Review",
+    "suspend": "Suspend",
+    "activate": "Activate",
+    "noPending": "No NGOs are waiting for approval.",
+    "noUsers": "No users match your search."
+  },
+  "status": {
+    "pending": "Pending Verification",
+    "docs": "Docs Submitted",
+    "active": "Active",
+    "suspended": "Suspended"
+  },
+  "roles": {
+    "volunteer": "Volunteer",
+    "officer": "Officer",
+    "donor": "Donor",
+    "admin": "Admin"
+  },
+  "nav": {
+    "events": "Events",
+    "riskMap": "Risk Map",
+    "aid": "Aid",
+    "admin": "Admin"
+  },
+  "logs": {
+    "title": "Audit Logs",
+    "search": "Search by user or action",
+    "user": "User",
+    "action": "Action",
+    "date": "Date",
+    "empty": "No records found."
+  },
+  "comingSoon": "This screen is coming in a later sprint."
+}
