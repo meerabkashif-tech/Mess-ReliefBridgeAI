@@ -1,11 +1,11 @@
-import 'dart:convert';
+﻿import 'dart:convert';
 
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 
-// Chrome reaches the PC at 127.0.0.1; the Android emulator uses 10.0.2.2.
-final String baseUrl = kIsWeb ? 'http://127.0.0.1:8000' : 'http://10.0.2.2:8000';
+// Android release builds connect to the AWS backend.
+final String baseUrl = kIsWeb ? 'http://127.0.0.1:8000' : 'http://3.25.74.255';
 
 class Api {
   static String? token;
