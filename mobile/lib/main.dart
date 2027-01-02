@@ -1,4 +1,4 @@
-﻿import 'dart:convert';
+import 'dart:convert';
 
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
@@ -117,14 +117,25 @@ class _LoginScreenState extends State<LoginScreen> {
       if (r['status'] == 200) {
         final data = r['data'];
         Api.token = data['access'] as String;
-        if (data['role'] == 'FIELD') {
-          Navigator.of(context).pushReplacement(
-            MaterialPageRoute(builder: (_) => const HouseholdFormScreen()),
-          );
+        final role = data['role']?.toString() ?? '';
+
+        const supportedRoles = {
+          'FIELD', 'VOLUNTEER', 'VICTIM', 'AUTHORITY',
+          'NGO', 'DONOR', 'ADMIN',
+        };
+
+        if (!supportedRoles.contains(role)) {
+          Api.token = null;
+          setState(() => _message = 'Unsupported account role.');
           return;
         }
-        setState(
-            () => _message = 'Only field officers can register households.');
+
+        Navigator.of(context).pushReplacement(
+          MaterialPageRoute(
+            builder: (_) => RoleDashboardScreen(role: role),
+          ),
+        );
+        return;
       } else {
         setState(() => _message = errorText(r['data'], 'Login failed'));
       }
@@ -175,7 +186,20 @@ class _LoginScreenState extends State<LoginScreen> {
                   child: const Text('Login'),
                 ),
               ],
-              if (_message != null) ...[
+              const SizedBox(height: 12),
+              OutlinedButton(
+                onPressed: _busy
+                    ? null
+                    : () {
+                        Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                            builder: (_) => const NGORegistrationScreen(),
+                          ),
+                        );
+                      },
+                child: const Text('Register as NGO'),
+              ),              if (_message != null) ...[
                 const SizedBox(height: 12),
                 Text(_message!),
               ],
@@ -187,8 +211,373 @@ class _LoginScreenState extends State<LoginScreen> {
   }
 }
 
+
+// ---------------------------------------------------------------- Admin NGO Approvals
+
+class AdminNGOApprovalsScreen extends StatefulWidget {
+  const AdminNGOApprovalsScreen({super.key});
+
+  @override
+  State<AdminNGOApprovalsScreen> createState() => _AdminNGOApprovalsScreenState();
+}
+
+class _AdminNGOApprovalsScreenState extends State<AdminNGOApprovalsScreen> {
+  List<dynamic> _ngos = [];
+  bool _loading = true;
+  String? _message;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadNGOs();
+  }
+
+  Future<void> _loadNGOs() async {
+    setState(() {
+      _loading = true;
+      _message = null;
+    });
+    try {
+      final r = await Api.get('/api/auth/ngo/pending/');
+      if (!mounted) return;
+      if (r['status'] == 200 && r['data'] is List) {
+        setState(() => _ngos = r['data'] as List<dynamic>);
+      } else {
+        setState(() => _message = errorText(r['data'], 'Could not load pending NGOs.'));
+      }
+    } catch (_) {
+      if (mounted) setState(() => _message = 'Cannot reach the server.');
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  Future<void> _approve(dynamic ngo) async {
+    try {
+      final r = await Api.post('/api/auth/ngo/${ngo['id']}/approve/', {});
+      if (!mounted) return;
+      if (r['status'] == 200) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('${ngo['name']} approved successfully.')),
+        );
+        await _loadNGOs();
+      } else {
+        setState(() => _message = errorText(r['data'], 'Approval failed.'));
+      }
+    } catch (_) {
+      if (mounted) setState(() => _message = 'Cannot reach the server.');
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('NGO Approvals'),
+        actions: [
+          IconButton(
+            onPressed: _loading ? null : _loadNGOs,
+            icon: const Icon(Icons.refresh),
+          ),
+        ],
+      ),
+      body: _loading
+          ? const Center(child: CircularProgressIndicator())
+          : _message != null
+              ? Center(child: Text(_message!))
+              : _ngos.isEmpty
+                  ? const Center(child: Text('No pending NGO registrations.'))
+                  : ListView.builder(
+                      padding: const EdgeInsets.all(16),
+                      itemCount: _ngos.length,
+                      itemBuilder: (context, index) {
+                        final ngo = _ngos[index] as Map<String, dynamic>;
+                        return Card(
+                          child: ListTile(
+                            title: Text(ngo['name']?.toString() ?? 'Unnamed NGO'),
+                            subtitle: Text(
+                              'Mobile: ${ngo['manager__mobile'] ?? 'Not available'}\nStatus: PENDING',
+                            ),
+                            isThreeLine: true,
+                            trailing: FilledButton(
+                              onPressed: () => _approve(ngo),
+                              child: const Text('Approve'),
+                            ),
+                          ),
+                        );
+                      },
+                    ),
+    );
+  }
+}
+// ---------------------------------------------------------------- NGO Registration
+
+class NGORegistrationScreen extends StatefulWidget {
+  const NGORegistrationScreen({super.key});
+
+  @override
+  State<NGORegistrationScreen> createState() => _NGORegistrationScreenState();
+}
+
+class _NGORegistrationScreenState extends State<NGORegistrationScreen> {
+  final _name = TextEditingController();
+  final _mobile = TextEditingController();
+  bool _busy = false;
+  String? _message;
+
+  Future<void> _register() async {
+    final name = _name.text.trim();
+    final mobile = _mobile.text.trim();
+
+    if (name.isEmpty || !RegExp(r'^\d{11}$').hasMatch(mobile)) {
+      setState(() => _message = 'Name aur 11-digit mobile number enter karein.');
+      return;
+    }
+
+    setState(() {
+      _busy = true;
+      _message = null;
+    });
+
+    try {
+      final r = await Api.post('/api/auth/ngo/register/', {
+        'name': name,
+        'mobile': mobile,
+      });
+
+      if (!mounted) return;
+
+      if (r['status'] == 201) {
+        setState(() {
+          _message = 'Registration submitted successfully. Status: PENDING. Please login after admin approval.';
+        });
+      } else {
+        setState(() => _message =
+            errorText(r['data'], 'NGO registration failed.'));
+      }
+    } catch (_) {
+      if (mounted) {
+        setState(() => _message = 'Cannot reach the server.');
+      }
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: const Text('NGO Registration')),
+      body: ListView(
+        padding: const EdgeInsets.all(20),
+        children: [
+          TextField(
+            controller: _name,
+            decoration: const InputDecoration(
+              labelText: 'NGO Name',
+              border: OutlineInputBorder(),
+            ),
+          ),
+          const SizedBox(height: 14),
+          TextField(
+            controller: _mobile,
+            keyboardType: TextInputType.phone,
+            maxLength: 11,
+            decoration: const InputDecoration(
+              labelText: 'Manager Mobile Number',
+              border: OutlineInputBorder(),
+            ),
+          ),
+          const SizedBox(height: 14),
+          FilledButton(
+            onPressed: _busy ? null : _register,
+            child: Text(_busy ? 'Submitting...' : 'Register NGO'),
+          ),
+          if (_message != null) ...[
+            const SizedBox(height: 16),
+            Text(_message!),
+          ],
+        ],
+      ),
+    );
+  }
+}
 // ---------------------------------------------------------------- Household form
 
+class RoleDashboardScreen extends StatelessWidget {
+  final String role;
+
+  const RoleDashboardScreen({super.key, required this.role});
+
+  static const navy = Color(0xFF0B2E4F);
+  static const teal = Color(0xFF0FA3A3);
+  static const bg = Color(0xFFF1F6FB);
+
+  String get roleName {
+    const names = {
+      'FIELD': 'Field Officer',
+      'VOLUNTEER': 'Volunteer',
+      'VICTIM': 'Flood-Affected Family',
+      'AUTHORITY': 'Authority',
+      'NGO': 'NGO',
+      'DONOR': 'Donor',
+      'ADMIN': 'Administrator',
+    };
+    return names[role] ?? 'User';
+  }
+
+  List<Map<String, String>> get modules {
+    const all = {
+      'FIELD': [
+        {'title': 'Household Registration', 'status': 'Available'},
+        {'title': 'Damage Assessment', 'status': 'Coming Soon'},
+        {'title': 'Aid Verification', 'status': 'Coming Soon'},
+        {'title': 'Delivery Recording', 'status': 'Coming Soon'},
+      ],
+      'VOLUNTEER': [
+        {'title': 'My Tasks', 'status': 'Coming Soon'},
+        {'title': 'SOS Requests', 'status': 'Coming Soon'},
+        {'title': 'Volunteer Profile', 'status': 'Coming Soon'},
+      ],
+      'VICTIM': [
+        {'title': 'Send SOS Request', 'status': 'Coming Soon'},
+        {'title': 'Track Request', 'status': 'Coming Soon'},
+        {'title': 'Relief Information', 'status': 'Coming Soon'},
+      ],
+      'AUTHORITY': [
+        {'title': 'Flood Event Management', 'status': 'Coming Soon'},
+        {'title': 'Area Monitoring', 'status': 'Coming Soon'},
+      ],
+      'NGO': [
+        {'title': 'NGO Dashboard', 'status': 'Coming Soon'},
+        {'title': 'Relief Activities', 'status': 'Coming Soon'},
+      ],
+      'DONOR': [
+        {'title': 'Make a Donation', 'status': 'Coming Soon'},
+        {'title': 'My Donations', 'status': 'Coming Soon'},
+      ],
+      'ADMIN': [
+        {'title': 'NGO Approvals', 'status': 'Available'},
+        {'title': 'User Management', 'status': 'Coming Soon'},
+      ],
+    };
+    return all[role] ?? [];
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: bg,
+      appBar: AppBar(
+        backgroundColor: Colors.white,
+        title: const Text(
+          'ReliefBridge AI',
+          style: TextStyle(color: navy, fontWeight: FontWeight.bold),
+        ),
+        actions: [
+          IconButton(
+            tooltip: 'Logout',
+            icon: const Icon(Icons.logout, color: navy),
+            onPressed: () {
+              Api.token = null;
+              Navigator.of(context).pushAndRemoveUntil(
+                MaterialPageRoute(builder: (_) => const LoginScreen()),
+                (route) => false,
+              );
+            },
+          ),
+        ],
+      ),
+      body: ListView(
+        padding: const EdgeInsets.all(18),
+        children: [
+          Container(
+            padding: const EdgeInsets.all(22),
+            decoration: BoxDecoration(
+              gradient: const LinearGradient(
+                colors: [teal, navy],
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+              ),
+              borderRadius: BorderRadius.circular(22),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Icon(Icons.water_drop, color: Colors.white, size: 34),
+                const SizedBox(height: 18),
+                const Text(
+                  'Welcome to ReliefBridge AI',
+                  style: TextStyle(color: Colors.white70, fontSize: 14),
+                ),
+                const SizedBox(height: 5),
+                Text(
+                  roleName,
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 23,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+                const SizedBox(height: 8),
+                const Text(
+                  'Smart relief. Fair distribution.',
+                  style: TextStyle(color: Colors.white70),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 24),
+          const Text(
+            'Your Modules',
+            style: TextStyle(
+              color: navy,
+              fontSize: 20,
+              fontWeight: FontWeight.bold,
+            ),
+          ),
+          const SizedBox(height: 12),
+          for (final module in modules)
+            Card(
+              color: Colors.white,
+              margin: const EdgeInsets.only(bottom: 12),
+              child: ListTile(
+                contentPadding: const EdgeInsets.all(12),
+                leading: const CircleAvatar(
+                  backgroundColor: Color(0xFFDDF4F2),
+                  child: Icon(Icons.dashboard_outlined, color: teal),
+                ),
+                title: Text(
+                  module['title']!,
+                  style: const TextStyle(
+                    color: navy,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                subtitle: Text(module['status']!),
+                trailing: module['status'] == 'Available'
+                    ? const Icon(Icons.arrow_forward_ios, color: teal)
+                    : const Icon(Icons.lock_outline, color: Colors.grey),
+                onTap: () {
+                  if (role == 'FIELD' && module['title'] == 'Household Registration') {
+                    Navigator.push(context, MaterialPageRoute(builder: (_) => const HouseholdFormScreen()));
+                  } else if (role == 'ADMIN' && module['title'] == 'NGO Approvals') {
+                    Navigator.push(context, MaterialPageRoute(builder: (_) => const AdminNGOApprovalsScreen()));
+                  }
+                },
+              ),
+            ),
+          const SizedBox(height: 12),
+          const Text(
+            'Only modules marked Available are connected to the backend. '
+            'Other features will be enabled after API integration.',
+            style: TextStyle(color: Colors.blueGrey, fontSize: 12),
+          ),
+        ],
+      ),
+    );
+  }
+}
 class MemberInput {
   final name = TextEditingController();
   final age = TextEditingController();
