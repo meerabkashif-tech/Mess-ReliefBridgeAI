@@ -11,7 +11,9 @@ class Api {
   static String? token;
 
   static Future<Map<String, dynamic>> post(
-      String path, Map<String, dynamic> body) async {
+    String path,
+    Map<String, dynamic> body,
+  ) async {
     final response = await http.post(
       Uri.parse('$baseUrl$path'),
       headers: {
@@ -29,9 +31,7 @@ class Api {
   static Future<Map<String, dynamic>> get(String path) async {
     final response = await http.get(
       Uri.parse('$baseUrl$path'),
-      headers: {
-        if (token != null) 'Authorization': 'Bearer $token',
-      },
+      headers: {if (token != null) 'Authorization': 'Bearer $token'},
     );
     return {
       'status': response.statusCode,
@@ -87,8 +87,9 @@ class _LoginScreenState extends State<LoginScreen> {
       _message = null;
     });
     try {
-      final r = await Api.post(
-          '/api/auth/request-otp/', {'mobile': _mobile.text.trim()});
+      final r = await Api.post('/api/auth/request-otp/', {
+        'mobile': _mobile.text.trim(),
+      });
       if (!mounted) return;
       if (r['status'] == 200) {
         setState(() {
@@ -99,7 +100,10 @@ class _LoginScreenState extends State<LoginScreen> {
         setState(() => _message = errorText(r['data'], 'Could not send OTP'));
       }
     } catch (e) {
-      if (mounted) setState(() => _message = 'Cannot reach the server.');
+      if (mounted)
+        setState(
+          () => _message = 'Unable to connect to the server. Please try again.',
+        );
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -111,8 +115,10 @@ class _LoginScreenState extends State<LoginScreen> {
       _message = null;
     });
     try {
-      final r = await Api.post('/api/auth/verify-otp/',
-          {'mobile': _mobile.text.trim(), 'otp': _otp.text.trim()});
+      final r = await Api.post('/api/auth/verify-otp/', {
+        'mobile': _mobile.text.trim(),
+        'otp': _otp.text.trim(),
+      });
       if (!mounted) return;
       if (r['status'] == 200) {
         final data = r['data'];
@@ -120,8 +126,13 @@ class _LoginScreenState extends State<LoginScreen> {
         final role = data['role']?.toString() ?? '';
 
         const supportedRoles = {
-          'FIELD', 'VOLUNTEER', 'VICTIM', 'AUTHORITY',
-          'NGO', 'DONOR', 'ADMIN',
+          'FIELD',
+          'VOLUNTEER',
+          'VICTIM',
+          'AUTHORITY',
+          'NGO',
+          'DONOR',
+          'ADMIN',
         };
 
         if (!supportedRoles.contains(role)) {
@@ -131,16 +142,17 @@ class _LoginScreenState extends State<LoginScreen> {
         }
 
         Navigator.of(context).pushReplacement(
-          MaterialPageRoute(
-            builder: (_) => RoleDashboardScreen(role: role),
-          ),
+          MaterialPageRoute(builder: (_) => RoleDashboardScreen(role: role)),
         );
         return;
       } else {
         setState(() => _message = errorText(r['data'], 'Login failed'));
       }
     } catch (e) {
-      if (mounted) setState(() => _message = 'Cannot reach the server.');
+      if (mounted)
+        setState(
+          () => _message = 'Unable to connect to the server. Please try again.',
+        );
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -199,7 +211,8 @@ class _LoginScreenState extends State<LoginScreen> {
                         );
                       },
                 child: const Text('Register as NGO'),
-              ),              if (_message != null) ...[
+              ),
+              if (_message != null) ...[
                 const SizedBox(height: 12),
                 Text(_message!),
               ],
@@ -211,14 +224,14 @@ class _LoginScreenState extends State<LoginScreen> {
   }
 }
 
-
 // ---------------------------------------------------------------- Admin NGO Approvals
 
 class AdminNGOApprovalsScreen extends StatefulWidget {
   const AdminNGOApprovalsScreen({super.key});
 
   @override
-  State<AdminNGOApprovalsScreen> createState() => _AdminNGOApprovalsScreenState();
+  State<AdminNGOApprovalsScreen> createState() =>
+      _AdminNGOApprovalsScreenState();
 }
 
 class _AdminNGOApprovalsScreenState extends State<AdminNGOApprovalsScreen> {
@@ -243,10 +256,15 @@ class _AdminNGOApprovalsScreenState extends State<AdminNGOApprovalsScreen> {
       if (r['status'] == 200 && r['data'] is List) {
         setState(() => _ngos = r['data'] as List<dynamic>);
       } else {
-        setState(() => _message = errorText(r['data'], 'Could not load pending NGOs.'));
+        setState(
+          () => _message = errorText(r['data'], 'Could not load pending NGOs.'),
+        );
       }
     } catch (_) {
-      if (mounted) setState(() => _message = 'Cannot reach the server.');
+      if (mounted)
+        setState(
+          () => _message = 'Unable to connect to the server. Please try again.',
+        );
     } finally {
       if (mounted) setState(() => _loading = false);
     }
@@ -265,7 +283,10 @@ class _AdminNGOApprovalsScreenState extends State<AdminNGOApprovalsScreen> {
         setState(() => _message = errorText(r['data'], 'Approval failed.'));
       }
     } catch (_) {
-      if (mounted) setState(() => _message = 'Cannot reach the server.');
+      if (mounted)
+        setState(
+          () => _message = 'Unable to connect to the server. Please try again.',
+        );
     }
   }
 
@@ -284,29 +305,29 @@ class _AdminNGOApprovalsScreenState extends State<AdminNGOApprovalsScreen> {
       body: _loading
           ? const Center(child: CircularProgressIndicator())
           : _message != null
-              ? Center(child: Text(_message!))
-              : _ngos.isEmpty
-                  ? const Center(child: Text('No pending NGO registrations.'))
-                  : ListView.builder(
-                      padding: const EdgeInsets.all(16),
-                      itemCount: _ngos.length,
-                      itemBuilder: (context, index) {
-                        final ngo = _ngos[index] as Map<String, dynamic>;
-                        return Card(
-                          child: ListTile(
-                            title: Text(ngo['name']?.toString() ?? 'Unnamed NGO'),
-                            subtitle: Text(
-                              'Mobile: ${ngo['manager__mobile'] ?? 'Not available'}\nStatus: PENDING',
-                            ),
-                            isThreeLine: true,
-                            trailing: FilledButton(
-                              onPressed: () => _approve(ngo),
-                              child: const Text('Approve'),
-                            ),
-                          ),
-                        );
-                      },
+          ? Center(child: Text(_message!))
+          : _ngos.isEmpty
+          ? const Center(child: Text('No pending NGO registrations.'))
+          : ListView.builder(
+              padding: const EdgeInsets.all(16),
+              itemCount: _ngos.length,
+              itemBuilder: (context, index) {
+                final ngo = _ngos[index] as Map<String, dynamic>;
+                return Card(
+                  child: ListTile(
+                    title: Text(ngo['name']?.toString() ?? 'Unnamed NGO'),
+                    subtitle: Text(
+                      'Mobile: ${ngo['manager__mobile'] ?? 'Not available'}\nStatus: PENDING',
                     ),
+                    isThreeLine: true,
+                    trailing: FilledButton(
+                      onPressed: () => _approve(ngo),
+                      child: const Text('Approve'),
+                    ),
+                  ),
+                );
+              },
+            ),
     );
   }
 }
@@ -330,7 +351,10 @@ class _NGORegistrationScreenState extends State<NGORegistrationScreen> {
     final mobile = _mobile.text.trim();
 
     if (name.isEmpty || !RegExp(r'^\d{11}$').hasMatch(mobile)) {
-      setState(() => _message = 'Name aur 11-digit mobile number enter karein.');
+      setState(
+        () => _message =
+            'Please enter the NGO name and an 11-digit mobile number.',
+      );
       return;
     }
 
@@ -352,12 +376,15 @@ class _NGORegistrationScreenState extends State<NGORegistrationScreen> {
           _message = 'Registration submitted successfully. Status: PENDING. Please login after admin approval.';
         });
       } else {
-        setState(() => _message =
-            errorText(r['data'], 'NGO registration failed.'));
+        setState(
+          () => _message = errorText(r['data'], 'NGO registration failed.'),
+        );
       }
     } catch (_) {
       if (mounted) {
-        setState(() => _message = 'Cannot reach the server.');
+        setState(
+          () => _message = 'Unable to connect to the server. Please try again.',
+        );
       }
     } finally {
       if (mounted) setState(() => _busy = false);
@@ -453,8 +480,8 @@ class RoleDashboardScreen extends StatelessWidget {
         {'title': 'Relief Activities', 'status': 'Coming Soon'},
       ],
       'DONOR': [
-        {'title': 'Make a Donation', 'status': 'Coming Soon'},
-        {'title': 'My Donations', 'status': 'Coming Soon'},
+        {'title': 'Make a Donation', 'status': 'Available'},
+        {'title': 'My Donations', 'status': 'Available'},
       ],
       'ADMIN': [
         {'title': 'NGO Approvals', 'status': 'Available'},
@@ -559,10 +586,38 @@ class RoleDashboardScreen extends StatelessWidget {
                     ? const Icon(Icons.arrow_forward_ios, color: teal)
                     : const Icon(Icons.lock_outline, color: Colors.grey),
                 onTap: () {
-                  if (role == 'FIELD' && module['title'] == 'Household Registration') {
-                    Navigator.push(context, MaterialPageRoute(builder: (_) => const HouseholdFormScreen()));
-                  } else if (role == 'ADMIN' && module['title'] == 'NGO Approvals') {
-                    Navigator.push(context, MaterialPageRoute(builder: (_) => const AdminNGOApprovalsScreen()));
+                  if (role == 'FIELD' &&
+                      module['title'] == 'Household Registration') {
+                    Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (_) => const HouseholdFormScreen(),
+                      ),
+                    );
+                  } else if (role == 'ADMIN' &&
+                      module['title'] == 'NGO Approvals') {
+                    Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (_) => const AdminNGOApprovalsScreen(),
+                      ),
+                    );
+                  } else if (role == 'DONOR' &&
+                      module['title'] == 'Make a Donation') {
+                    Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (_) => const DonationFormScreen(),
+                      ),
+                    );
+                  } else if (role == 'DONOR' &&
+                      module['title'] == 'My Donations') {
+                    Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (_) => const MyDonationsScreen(),
+                      ),
+                    );
                   }
                 },
               ),
@@ -578,6 +633,7 @@ class RoleDashboardScreen extends StatelessWidget {
     );
   }
 }
+
 class MemberInput {
   final name = TextEditingController();
   final age = TextEditingController();
@@ -622,9 +678,8 @@ class _HouseholdFormScreenState extends State<HouseholdFormScreen> {
   }
 
   void _show(String message) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(message)),
-    );
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text(message)));
   }
 
   void _reset() {
@@ -656,12 +711,12 @@ class _HouseholdFormScreenState extends State<HouseholdFormScreen> {
               'is_elderly': m.elderly,
               'is_disabled': m.disabled,
               'is_pregnant': m.pregnant,
-            }
+            },
         ],
       };
       final r = await Api.post('/api/households/register/', body);
       if (!mounted) return;
-            if (r['status'] == 201) {
+      if (r['status'] == 201) {
         _show('Household registered (ID ${r['data']['household_id']})');
         _reset();
       } else if (r['status'] == 401) {
@@ -674,14 +729,17 @@ class _HouseholdFormScreenState extends State<HouseholdFormScreen> {
         _show(errorText(r['data'], 'Could not save the household'));
       }
     } catch (e) {
-      if (mounted) _show('Cannot reach the server.');
+      if (mounted) _show('Unable to connect to the server. Please try again.');
     } finally {
       if (mounted) setState(() => _saving = false);
     }
   }
 
-  Widget _field(String label, TextEditingController controller,
-      {TextInputType? type}) {
+  Widget _field(
+    String label,
+    TextEditingController controller, {
+    TextInputType? type,
+  }) {
     return Padding(
       padding: const EdgeInsets.only(bottom: 12),
       child: TextField(
@@ -703,8 +761,10 @@ class _HouseholdFormScreenState extends State<HouseholdFormScreen> {
           children: [
             Row(
               children: [
-                Text('Member ${index + 1}',
-                    style: const TextStyle(fontWeight: FontWeight.bold)),
+                Text(
+                  'Member ${index + 1}',
+                  style: const TextStyle(fontWeight: FontWeight.bold),
+                ),
                 const Spacer(),
                 IconButton(
                   icon: const Icon(Icons.delete),
@@ -777,8 +837,10 @@ class _HouseholdFormScreenState extends State<HouseholdFormScreen> {
           _field('CNIC (13 digits)', _cnic, type: TextInputType.number),
           _field('Contact number', _contact, type: TextInputType.phone),
           _field('Monthly income', _income, type: TextInputType.number),
-          const Text('Household members',
-              style: TextStyle(fontWeight: FontWeight.bold)),
+          const Text(
+            'Household members',
+            style: TextStyle(fontWeight: FontWeight.bold),
+          ),
           const SizedBox(height: 8),
           for (var i = 0; i < _members.length; i++) _memberCard(i, _members[i]),
           OutlinedButton.icon(
@@ -793,6 +855,268 @@ class _HouseholdFormScreenState extends State<HouseholdFormScreen> {
           ),
         ],
       ),
+    );
+  }
+}
+
+// ---------------------------------------------------------------- Donor screens
+
+class DonationFormScreen extends StatefulWidget {
+  const DonationFormScreen({super.key});
+
+  @override
+  State<DonationFormScreen> createState() => _DonationFormScreenState();
+}
+
+class _DonationFormScreenState extends State<DonationFormScreen> {
+  final _amount = TextEditingController();
+  final _quantity = TextEditingController();
+  final _description = TextEditingController();
+
+  String _type = 'MONEY';
+  bool _saving = false;
+
+  static const _types = {
+    'MONEY': 'Money',
+    'FOOD': 'Food',
+    'WATER': 'Water',
+    'MEDICINE': 'Medicine',
+    'CLOTHES': 'Clothes',
+    'OTHER': 'Other',
+  };
+
+  @override
+  void dispose() {
+    _amount.dispose();
+    _quantity.dispose();
+    _description.dispose();
+    super.dispose();
+  }
+
+  void _show(String message) {
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text(message)));
+  }
+
+  Future<void> _submit() async {
+    final Map<String, dynamic> body = {'donation_type': _type};
+
+    if (_type == 'MONEY') {
+      final amount = double.tryParse(_amount.text.trim());
+      if (amount == null || amount <= 0) {
+        _show('Please enter a valid donation amount.');
+        return;
+      }
+      body['amount'] = amount.toStringAsFixed(2);
+    } else {
+      final quantity = int.tryParse(_quantity.text.trim());
+      if (quantity == null ||
+          quantity <= 0 ||
+          _description.text.trim().isEmpty) {
+        _show('Please enter a valid quantity and item description.');
+        return;
+      }
+      body['quantity'] = quantity;
+      body['description'] = _description.text.trim();
+    }
+
+    setState(() => _saving = true);
+    try {
+      final response = await Api.post('/api/donations/', body);
+      if (!mounted) return;
+
+      if (response['status'] == 201) {
+        _amount.clear();
+        _quantity.clear();
+        _description.clear();
+        _show('Donation submitted successfully. Status: PENDING.');
+      } else {
+        _show(
+          errorText(
+            response['data'],
+            'Unable to submit your donation. Please try again.',
+          ),
+        );
+      }
+    } catch (_) {
+      if (mounted) _show('Unable to connect to the server. Please try again.');
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final isMoney = _type == 'MONEY';
+
+    return Scaffold(
+      appBar: AppBar(title: const Text('Make a Donation')),
+      body: ListView(
+        padding: const EdgeInsets.all(20),
+        children: [
+          DropdownButtonFormField<String>(
+            initialValue: _type,
+            decoration: const InputDecoration(
+              labelText: 'Donation Type',
+              border: OutlineInputBorder(),
+            ),
+            items: _types.entries.map((entry) {
+              return DropdownMenuItem(
+                value: entry.key,
+                child: Text(entry.value),
+              );
+            }).toList(),
+            onChanged: _saving
+                ? null
+                : (value) {
+                    if (value != null) setState(() => _type = value);
+                  },
+          ),
+          const SizedBox(height: 16),
+          if (isMoney)
+            TextField(
+              controller: _amount,
+              keyboardType: const TextInputType.numberWithOptions(
+                decimal: true,
+              ),
+              decoration: const InputDecoration(
+                labelText: 'Amount (PKR)',
+                border: OutlineInputBorder(),
+              ),
+            )
+          else ...[
+            TextField(
+              controller: _quantity,
+              keyboardType: TextInputType.number,
+              decoration: const InputDecoration(
+                labelText: 'Quantity',
+                border: OutlineInputBorder(),
+              ),
+            ),
+            const SizedBox(height: 16),
+            TextField(
+              controller: _description,
+              maxLines: 3,
+              decoration: const InputDecoration(
+                labelText: 'Item Description',
+                hintText: 'Describe the items you want to donate',
+                border: OutlineInputBorder(),
+              ),
+            ),
+          ],
+          const SizedBox(height: 20),
+          FilledButton(
+            onPressed: _saving ? null : _submit,
+            child: Text(_saving ? 'Submitting...' : 'Submit Donation'),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class MyDonationsScreen extends StatefulWidget {
+  const MyDonationsScreen({super.key});
+
+  @override
+  State<MyDonationsScreen> createState() => _MyDonationsScreenState();
+}
+
+class _MyDonationsScreenState extends State<MyDonationsScreen> {
+  List<dynamic> _donations = [];
+  bool _loading = true;
+  String? _message;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadDonations();
+  }
+
+  Future<void> _loadDonations() async {
+    setState(() {
+      _loading = true;
+      _message = null;
+    });
+
+    try {
+      final response = await Api.get('/api/donations/');
+      if (!mounted) return;
+
+      if (response['status'] == 200 && response['data'] is List) {
+        setState(() => _donations = response['data'] as List<dynamic>);
+      } else {
+        setState(
+          () => _message = errorText(
+            response['data'],
+            'Unable to load your donations. Please try again.',
+          ),
+        );
+      }
+    } catch (_) {
+      if (mounted)
+        setState(
+          () => _message = 'Unable to connect to the server. Please try again.',
+        );
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('My Donations'),
+        actions: [
+          IconButton(
+            onPressed: _loading ? null : _loadDonations,
+            icon: const Icon(Icons.refresh),
+          ),
+        ],
+      ),
+      body: _loading
+          ? const Center(child: CircularProgressIndicator())
+          : _message != null
+          ? Center(child: Text(_message!))
+          : _donations.isEmpty
+          ? const Center(child: Text('No donations submitted yet.'))
+          : ListView.builder(
+              padding: const EdgeInsets.all(16),
+              itemCount: _donations.length,
+              itemBuilder: (context, index) {
+                final donation = _donations[index] as Map<String, dynamic>;
+                final type = donation['donation_type'] ?? 'OTHER';
+                final isMoney = type == 'MONEY';
+
+                return Card(
+                  child: ListTile(
+                    leading: const CircleAvatar(
+                      child: Icon(Icons.volunteer_activism),
+                    ),
+                    title: Text(
+                      isMoney
+                          ? 'Money Donation'
+                          : '${type.toString()} Donation',
+                    ),
+                    subtitle: Text(
+                      isMoney
+                          ? 'Amount: PKR ${donation['amount'] ?? '-'}'
+                          : 'Quantity: ${donation['quantity'] ?? '-'}'
+                                '\n${donation['description'] ?? ''}',
+                    ),
+                    isThreeLine: !isMoney,
+                    trailing: Text(
+                      donation['status']?.toString() ?? 'PENDING',
+                      style: const TextStyle(
+                        fontWeight: FontWeight.bold,
+                        color: Colors.orange,
+                      ),
+                    ),
+                  ),
+                );
+              },
+            ),
     );
   }
 }
